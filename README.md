@@ -1,0 +1,2 @@
+# madzz
+website tradng jurnal
