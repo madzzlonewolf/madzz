@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ProTrade Premium Journal</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js for visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background: #050505; color: #e5e5e5; }
+        .gold-text { color: #d4af37; }
+        .bg-card { background: #111; border: 1px solid #222; }
+        .btn-gold { background: #d4af37; color: #000; font-weight: 600; transition: 0.3s; }
+        .btn-gold:hover { background: #b8860b; }
+        input, select { background: #1a1a1a !important; border: 1px solid #333 !important; color: white !important; }
+        .equity-up { border-color: #22c55e; }
+        .equity-down { border-color: #ef4444; }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8">
+
+    <!-- Landing Page -->
+    <div id="landingPage" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black">
+        <h1 class="text-6xl font-bold mb-4 gold-text">ProTrade Journal</h1>
+        <p class="mb-8 text-gray-400">Institutional Grade Trading Dashboard</p>
+        <button onclick="enterApp()" class="btn-gold px-12 py-4 rounded-xl hover:scale-105 transition-all">Masuk Dashboard</button>
+    </div>
+
+    <!-- Main Dashboard -->
+    <div id="dashboard" class="hidden max-w-7xl mx-auto space-y-8">
+        <div class="flex justify-between items-center">
+            <h2 class="text-3xl font-bold">Analytics Dashboard</h2>
+            <div class="flex gap-4">
+                <button onclick="exportData()" class="text-sm bg-zinc-800 px-4 py-2 rounded hover:bg-zinc-700">Export JSON</button>
+                <button onclick="resetData()" class="text-red-500 text-sm hover:underline">Reset Data</button>
+            </div>
+        </div>
+
+        <!-- Stats Grid -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div class="bg-card p-6 rounded-xl border-l-4 border-gold-500">
+                <p class="text-gray-500 text-xs uppercase">Total Balance</p>
+                <p id="stats-balance" class="text-3xl font-bold">$10,000</p>
+            </div>
+            <div class="bg-card p-6 rounded-xl">
+                <p class="text-gray-500 text-xs uppercase">Win Rate</p>
+                <p id="stats-winrate" class="text-3xl font-bold">0%</p>
+            </div>
+            <div class="bg-card p-6 rounded-xl">
+                <p class="text-gray-500 text-xs uppercase">Total Trades</p>
+                <p id="stats-total" class="text-3xl font-bold">0</p>
+            </div>
+            <div class="bg-card p-6 rounded-xl">
+                <p class="text-gray-500 text-xs uppercase">Net P/L</p>
+                <p id="stats-profit" class="text-3xl font-bold">$0</p>
+            </div>
+        </div>
+
+        <!-- Charts Row -->
+        <div class="grid md:grid-cols-3 gap-8">
+            <div class="md:col-span-2 bg-card p-6 rounded-xl">
+                <h3 class="mb-4 font-bold">Equity Performance Curve</h3>
+                <canvas id="equityChart" height="100"></canvas>
+            </div>
+            <div class="bg-card p-6 rounded-xl">
+                <h3 class="mb-4 font-bold">Session Performance</h3>
+                <canvas id="sessionChart" height="200"></canvas>
+            </div>
+        </div>
+
+        <!-- Trade Input -->
+        <div class="bg-card p-8 rounded-xl">
+            <h3 class="text-xl font-bold mb-6">Input Trade Execution</h3>
+            <form id="tradeForm" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <input type="text" id="pair" placeholder="Pair (e.g. XAUUSD)" required class="p-3 rounded">
+                <select id="session" class="p-3 rounded">
+                    <option value="Asia">Asia Session</option>
+                    <option value="London">London Session</option>
+                    <option value="New York">New York Session</option>
+                </select>
+                <input type="number" id="profit" placeholder="P/L Amount ($)" required class="p-3 rounded">
+                <input type="file" id="screenshot" class="p-3 rounded bg-zinc-900 border border-zinc-700 col-span-1 md:col-span-3">
+                <button type="submit" class="btn-gold p-4 rounded md:col-span-3">Save Execution</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        let trades = JSON.parse(localStorage.getItem('trades')) || [];
+        let initialBalance = 10000;
+        let equityChart, sessionChart;
+
+        function enterApp() {
+            document.getElementById('landingPage').classList.add('hidden');
+            document.getElementById('dashboard').classList.remove('hidden');
+            initCharts();
+            renderStats();
+        }
+
+        function initCharts() {
+            const ctx1 = document.getElementById('equityChart').getContext('2d');
+            equityChart = new Chart(ctx1, { 
+                type: 'line', 
+                data: { labels: [], datasets: [{ data: [], borderColor: '#d4af37', tension: 0.4, fill: true, backgroundColor: 'rgba(212, 175, 55, 0.1)' }] },
+                options: { responsive: true, plugins: { legend: { display: false } } }
+            });
+
+            const ctx2 = document.getElementById('sessionChart').getContext('2d');
+            sessionChart = new Chart(ctx2, { 
+                type: 'bar', 
+                data: { labels: ['Asia', 'London', 'NY'], datasets: [{ data: [0,0,0], backgroundColor: '#d4af37' }] },
+                options: { responsive: true }
+            });
+        }
+
+        document.getElementById('tradeForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const trade = {
+                pair: document.getElementById('pair').value,
+                session: document.getElementById('session').value,
+                profit: parseFloat(document.getElementById('profit').value),
+                date: new Date().toLocaleDateString()
+            };
+            trades.push(trade);
+            localStorage.setItem('trades', JSON.stringify(trades));
+            renderStats();
+            e.target.reset();
+        });
+
+        function renderStats() {
+            const total = trades.length;
+            const wins = trades.filter(t => t.profit > 0).length;
+            const netProfit = trades.reduce((acc, t) => acc + t.profit, 0);
+            
+            document.getElementById('stats-total').innerText = total;
+            document.getElementById('stats-winrate').innerText = total > 0 ? (wins/total*100).toFixed(0) + '%' : '0%';
+            document.getElementById('stats-profit').innerText = '$' + netProfit;
+            document.getElementById('stats-balance').innerText = '$' + (initialBalance + netProfit);
+
+            // Update Equity
+            let balance = initialBalance;
+            const balances = [balance];
+            trades.forEach(t => { balance += t.profit; balances.push(balance); });
+            equityChart.data.labels = ['', ...trades.map((_, i) => i + 1)];
+            equityChart.data.datasets[0].data = balances;
+            equityChart.data.datasets[0].borderColor = balance >= initialBalance ? '#22c55e' : '#ef4444';
+            equityChart.update();
+
+            // Update Sessions
+            const sessions = { 'Asia': 0, 'London': 0, 'New York': 0 };
+            trades.forEach(t => { if(t.profit > 0) sessions[t.session]++; });
+            sessionChart.data.datasets[0].data = [sessions['Asia'], sessions['London'], sessions['New York']];
+            sessionChart.update();
+        }
+
+        function resetData() {
+            if(confirm('Are you sure you want to wipe all data?')) {
+                trades = [];
+                localStorage.clear();
+                location.reload();
+            }
+        }
+
+        function exportData() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(trades));
+            const dl = document.createElement('a');
+            dl.setAttribute("href", dataStr);
+            dl.setAttribute("download", "protrade_backup.json");
+            dl.click();
+        }
+    </script>
+</body>
+</html>
